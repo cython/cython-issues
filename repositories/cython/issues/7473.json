@@ -6,8 +6,56 @@
     "body": "### Describe the bug\n\nSome global names in the memoryview code generate questionable global names in the user module:\n```c\nstatic PyObject *__pyx_collections_abc_Sequence = 0;\nstatic PyObject *generic = 0;\nstatic PyObject *strided = 0;\nstatic PyObject *indirect = 0;\nstatic PyObject *contiguous = 0;\nstatic PyObject *indirect_contiguous = 0;\n\n…\n\nstatic int __Pyx_modinit_global_init_code(__pyx_mstatetype *__pyx_mstate) {\n  __Pyx_RefNannyDeclarations\n  CYTHON_UNUSED_VAR(__pyx_mstate);\n  __Pyx_RefNannySetupContext(\"__Pyx_modinit_global_init_code\", 0);\n  /*--- Global init code ---*/\n  __pyx_Uv_22star_import_all_things_bject_p1d = Py_None; Py_INCREF(Py_None);\n  __pyx_collections_abc_Sequence = Py_None; Py_INCREF(Py_None);\n  generic = Py_None; Py_INCREF(Py_None);\n  strided = Py_None; Py_INCREF(Py_None);\n  indirect = Py_None; Py_INCREF(Py_None);\n  contiguous = Py_None; Py_INCREF(Py_None);\n  indirect_contiguous = Py_None; Py_INCREF(Py_None);\n  __Pyx_RefNannyFinishContext();\n  return 0;\n}\n```\nI think these should be mangled somehow.\n\nEven worse, defining any of these names as global names in the module hijacks the name, e.g.\n```cython\ncdef int contiguous\n```\nleads to code similar to\n```c\nstatic int __pyx_v_22star_import_all_things_contiguous;\n```\nand the name `contiguous` otherwise missing from the global memoryview names. These must use different namespaces and appropriate mangling.\n\n### Code to reproduce the behaviour:\n\n```cython\ncdef int contiguous\n\ncdef char[:] memslice\n```\n\n\n### Expected behaviour\n\nInternally defined names should not interfere with user defined names.\n\n### OS\n\n_No response_\n\n### Python version\n\n_No response_\n\n### Cython version\n\nmaster, 3.3.0a0\n\n### Additional context\n\nProbably applies to older Cython versions as well.",
     "closed_at": null,
     "closed_by": null,
-    "comment_data": [],
-    "comments": 0,
+    "comment_data": [
+        {
+            "author_association": "NONE",
+            "body": "Found two causes here: load_memview_cy_utility() in Cython/Compiler/MemoryView.py loads MemoryView.pyx with an empty prefix so NonManglingModuleScope emits unmangled C names for generic, strided, indirect, contiguous, indirect_contiguous, and a few helper functions, and Scope.merge_in() in Cython/Compiler/Symtab.py (called by ModuleNode.merge_scope()) overwrites self.entries and deduplicates entry lists by entry.name instead of C name so user globals with the same name drop the internal declarations. I have a fix that prefixes memoryview utility C names with __pyx_memoryview_, keeps merged utility entries out of the user module's entries dict, and deduplicates merged entry lists by cname, and I will open a PR shortly.",
+            "created_at": "2026-12-15T23:31:36Z",
+            "html_url": "https://github.com/cython/cython/issues/7473#issuecomment-7753390639",
+            "id": 7753390639,
+            "issue_url": "https://api.github.com/repos/cython/cython/issues/7473",
+            "minimized": null,
+            "node_id": "IC_kwDOABDGAc8AAAABziNaLw",
+            "performed_via_github_app": null,
+            "pin": null,
+            "reactions": {
+                "+1": 0,
+                "-1": 0,
+                "confused": 0,
+                "eyes": 0,
+                "heart": 0,
+                "hooray": 0,
+                "laugh": 0,
+                "rocket": 0,
+                "total_count": 0,
+                "url": "https://api.github.com/repos/cython/cython/issues/comments/7753390639/reactions"
+            },
+            "updated_at": "2026-12-15T23:31:36Z",
+            "url": "https://api.github.com/repos/cython/cython/issues/comments/7753390639",
+            "user": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/207376648?v=4",
+                "events_url": "https://api.github.com/users/mayoka0/events{/privacy}",
+                "followers_url": "https://api.github.com/users/mayoka0/followers",
+                "following_url": "https://api.github.com/users/mayoka0/following{/other_user}",
+                "gists_url": "https://api.github.com/users/mayoka0/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/mayoka0",
+                "id": 207376648,
+                "login": "mayoka0",
+                "node_id": "U_kgDODFxRCA",
+                "organizations_url": "https://api.github.com/users/mayoka0/orgs",
+                "received_events_url": "https://api.github.com/users/mayoka0/received_events",
+                "repos_url": "https://api.github.com/users/mayoka0/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/mayoka0/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/mayoka0/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/mayoka0",
+                "user_view_type": "public"
+            }
+        }
+    ],
+    "comments": 1,
     "comments_url": "https://api.github.com/repos/cython/cython/issues/7473/comments",
     "created_at": "2026-01-19T20:52:29Z",
     "event_data": [
@@ -38,6 +86,7 @@
             "created_at": "2026-01-19T20:52:30Z",
             "event": "labeled",
             "id": 22146816064,
+            "intent": null,
             "label": {
                 "color": "444444",
                 "name": "defect"
@@ -73,6 +122,7 @@
             "created_at": "2026-01-19T20:52:30Z",
             "event": "labeled",
             "id": 22146816098,
+            "intent": null,
             "label": {
                 "color": "444444",
                 "name": "Type Analysis"
@@ -91,8 +141,11 @@
         "total_blocked_by": 0,
         "total_blocking": 0
     },
+    "issue_field_values": [],
     "labels": [
         {
+            "archived_at": null,
+            "archived_by": null,
             "color": "444444",
             "default": false,
             "description": null,
@@ -102,6 +155,8 @@
             "url": "https://api.github.com/repos/cython/cython/labels/defect"
         },
         {
+            "archived_at": null,
+            "archived_by": null,
             "color": "444444",
             "default": false,
             "description": null,
@@ -117,6 +172,7 @@
     "node_id": "I_kwDOABDGAc7kWxnp",
     "number": 7473,
     "performed_via_github_app": null,
+    "pinned_comment": null,
     "reactions": {
         "+1": 0,
         "-1": 0,
@@ -132,6 +188,7 @@
     "repository_url": "https://api.github.com/repos/cython/cython",
     "state": "open",
     "state_reason": null,
+    "status": null,
     "sub_issues_summary": {
         "completed": 0,
         "percent_completed": 0,
@@ -140,7 +197,7 @@
     "timeline_url": "https://api.github.com/repos/cython/cython/issues/7473/timeline",
     "title": "[BUG] Internal memoryview names generate questionable code",
     "type": null,
-    "updated_at": "2026-01-19T20:52:29Z",
+    "updated_at": "2026-12-15T23:31:36Z",
     "url": "https://api.github.com/repos/cython/cython/issues/7473",
     "user": {
         "avatar_url": "https://avatars.githubusercontent.com/u/491659?v=4",

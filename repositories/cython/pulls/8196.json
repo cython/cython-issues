@@ -22,7 +22,7 @@
             "href": "https://api.github.com/repos/cython/cython/pulls/8196"
         },
         "statuses": {
-            "href": "https://api.github.com/repos/cython/cython/statuses/db29ebfc1bf87304bf6d9fae882f3c54e880ba0c"
+            "href": "https://api.github.com/repos/cython/cython/statuses/11f4daba11dcdef99d9c58b273fc8b237c7b2403"
         }
     },
     "active_lock_reason": null,
@@ -55,8 +55,8 @@
             "downloads_url": "https://api.github.com/repos/cython/cython/downloads",
             "events_url": "https://api.github.com/repos/cython/cython/events",
             "fork": false,
-            "forks": 1671,
-            "forks_count": 1671,
+            "forks": 1677,
+            "forks_count": 1677,
             "forks_url": "https://api.github.com/repos/cython/cython/forks",
             "full_name": "cython/cython",
             "git_commits_url": "https://api.github.com/repos/cython/cython/git/commits{/sha}",
@@ -95,8 +95,8 @@
             "name": "cython",
             "node_id": "MDEwOlJlcG9zaXRvcnkxMDk5MjY1",
             "notifications_url": "https://api.github.com/repos/cython/cython/notifications{?since,all,participating}",
-            "open_issues": 1571,
-            "open_issues_count": 1571,
+            "open_issues": 1570,
+            "open_issues_count": 1570,
             "owner": {
                 "avatar_url": "https://avatars.githubusercontent.com/u/486082?v=4",
                 "events_url": "https://api.github.com/users/cython/events{/privacy}",
@@ -121,11 +121,11 @@
             "private": false,
             "pull_request_creation_policy": "all",
             "pulls_url": "https://api.github.com/repos/cython/cython/pulls{/number}",
-            "pushed_at": "2026-12-06T10:05:25Z",
+            "pushed_at": "2026-12-13T10:58:50Z",
             "releases_url": "https://api.github.com/repos/cython/cython/releases{/id}",
-            "size": 82824,
+            "size": 82885,
             "ssh_url": "git@github.com:cython/cython.git",
-            "stargazers_count": 10914,
+            "stargazers_count": 10915,
             "stargazers_url": "https://api.github.com/repos/cython/cython/stargazers",
             "statuses_url": "https://api.github.com/repos/cython/cython/statuses/{sha}",
             "subscribers_url": "https://api.github.com/repos/cython/cython/subscribers",
@@ -144,11 +144,11 @@
                 "python"
             ],
             "trees_url": "https://api.github.com/repos/cython/cython/git/trees{/sha}",
-            "updated_at": "2026-12-09T14:33:22Z",
+            "updated_at": "2026-12-12T22:08:45Z",
             "url": "https://api.github.com/repos/cython/cython",
             "visibility": "public",
-            "watchers": 10914,
-            "watchers_count": 10914,
+            "watchers": 10915,
+            "watchers_count": 10915,
             "web_commit_signoff_required": false
         },
         "sha": "4a5b3b4c8e2dd2321bb18dbf8b61b62a7e56664d",
@@ -176,7 +176,80 @@
     },
     "body": "This involves going through runtests.py twice: once to cross-compiling and then again in Pyodide to actually run the tests. (This is fairly similar to what we already do for the \"limited API on other versions\" tests. I decided that this was likely too much modification to runtests.py so created a separate script to drive it.\n\nThe main change to runtests.py is a bit of a cleanup of `--no-compile`, `--no-cython` and `--cython-only`. These were generating an increasing collection of boolean flags all handled slightly differently, which I've converted into a list of stages to run (keeping the existing command-line arguments).\n\nPyodide itself doesn't have many surprises in terms of what works - it's essentially CPython but without threads. There only interesting failure is `trashcan` (not yet properly investigated). There's a follow-up to enable some of the `test_*` tests with a way to skip tests that need to invoke compilers (since Pyodide is always cross-compiled).",
     "closed_at": null,
-    "comment_data": [],
+    "comment_data": [
+        {
+            "_links": {
+                "html": {
+                    "href": "https://github.com/cython/cython/pull/8196#discussion_r4892311011"
+                },
+                "pull_request": {
+                    "href": "https://api.github.com/repos/cython/cython/pulls/8196"
+                },
+                "self": {
+                    "href": "https://api.github.com/repos/cython/cython/pulls/comments/4892311011"
+                }
+            },
+            "author_association": "MEMBER",
+            "body": "@agriyakhetarpal can I interest you in a quick sanity check (not a detailed review) on this PR. Mainly the script here.\n\nPyodide-build is obviously designed to override things like `pip build` to handle building complete packages, but the issue we have in Cython is that\n1. the individual tests are small examples and not really distributable packages\n2. the code to build them is quite customized\n3. we then run them immediately afterwards (because we're not usually cross compiling).\n\nI've fixed \"3\" by splitting the build and run steps (which I think is really the only option, although there is a choice on how granular to make it).\n\nI've addressed 1 and 2 by the code here, which I think does as much as I can to get the environment changes out of pyodide-build. This is the main thing I'm asking for comments on...\n",
+            "commit_id": "11f4daba11dcdef99d9c58b273fc8b237c7b2403",
+            "copilot_code_review_severity": null,
+            "copilot_code_review_sources": [],
+            "created_at": "2026-12-11T18:48:22Z",
+            "diff_hunk": "@@ -0,0 +1,178 @@\n+from argparse import ArgumentParser\n+import os\n+from pathlib import Path\n+import subprocess\n+import sys\n+\n+EXCLUSION_ARGS = [\n+    \"--no-end-to-end\", \"--no-unit\", \"--no-doctest\",\n+    # Threads don't work at all. And we can't add tags to bugs files\n+    \"-x\", \"tag:threads\"\n+]\n+\n+def print_stderr(*args, **kwds):\n+    print(*args, **kwds, file=sys.stderr)\n+\n+def run_compilation_step(runtests_args):",
+            "html_url": "https://github.com/cython/cython/pull/8196#discussion_r4892311011",
+            "id": 4892311011,
+            "is_copilot_code_review": false,
+            "line": 16,
+            "node_id": "PRRC_kwDOABDGAc8AAAABI5q94w",
+            "original_commit_id": "11f4daba11dcdef99d9c58b273fc8b237c7b2403",
+            "original_line": 16,
+            "original_position": 16,
+            "original_start_line": null,
+            "path": "run_pyodide_tests.py",
+            "position": 16,
+            "pull_request_review_id": 6304506029,
+            "pull_request_url": "https://api.github.com/repos/cython/cython/pulls/8196",
+            "reactions": {
+                "+1": 0,
+                "-1": 0,
+                "confused": 0,
+                "eyes": 0,
+                "heart": 0,
+                "hooray": 0,
+                "laugh": 0,
+                "rocket": 0,
+                "total_count": 0,
+                "url": "https://api.github.com/repos/cython/cython/pulls/comments/4892311011/reactions"
+            },
+            "side": "RIGHT",
+            "start_line": null,
+            "start_side": null,
+            "subject_type": "line",
+            "updated_at": "2026-12-11T18:48:22Z",
+            "url": "https://api.github.com/repos/cython/cython/pulls/comments/4892311011",
+            "user": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            }
+        }
+    ],
     "comments_url": "https://api.github.com/repos/cython/cython/issues/8196/comments",
     "commit_data": [
         {
@@ -1741,6 +1814,252 @@
             ],
             "sha": "db29ebfc1bf87304bf6d9fae882f3c54e880ba0c",
             "url": "https://api.github.com/repos/cython/cython/commits/db29ebfc1bf87304bf6d9fae882f3c54e880ba0c"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/a11b3d356c145665186cd75d8297059b28605bcb/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-09T19:23:49Z",
+                    "email": "dw-git@d-woods.co.uk",
+                    "name": "da-woods"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-09T19:23:49Z",
+                    "email": "dw-git@d-woods.co.uk",
+                    "name": "da-woods"
+                },
+                "message": "stages to set; skip end-to-end explicitly for limited",
+                "tree": {
+                    "sha": "b311873992793fb0dcd3f12887fa898ec4e3038d",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/b311873992793fb0dcd3f12887fa898ec4e3038d"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/a11b3d356c145665186cd75d8297059b28605bcb",
+                "verification": {
+                    "payload": null,
+                    "reason": "unsigned",
+                    "signature": null,
+                    "verified": false,
+                    "verified_at": null
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/a11b3d356c145665186cd75d8297059b28605bcb",
+            "node_id": "C_kwDOAhr4b9oAKGExMWIzZDM1NmMxNDU2NjUxODZjZDc1ZDgyOTcwNTliMjg2MDViY2I",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/db29ebfc1bf87304bf6d9fae882f3c54e880ba0c",
+                    "sha": "db29ebfc1bf87304bf6d9fae882f3c54e880ba0c",
+                    "url": "https://api.github.com/repos/cython/cython/commits/db29ebfc1bf87304bf6d9fae882f3c54e880ba0c"
+                }
+            ],
+            "sha": "a11b3d356c145665186cd75d8297059b28605bcb",
+            "url": "https://api.github.com/repos/cython/cython/commits/a11b3d356c145665186cd75d8297059b28605bcb"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/e470fece66281c098ad5667c2cfae8811b72cca6/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-09T22:38:50Z",
+                    "email": "dw-git@d-woods.co.uk",
+                    "name": "da-woods"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-09T22:38:50Z",
+                    "email": "dw-git@d-woods.co.uk",
+                    "name": "da-woods"
+                },
+                "message": "Exclude mypy in limited api\n\nfor reeasons I don't fully understand",
+                "tree": {
+                    "sha": "cd47497328614516875a79f2a0a3c46d32aeef8c",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/cd47497328614516875a79f2a0a3c46d32aeef8c"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/e470fece66281c098ad5667c2cfae8811b72cca6",
+                "verification": {
+                    "payload": null,
+                    "reason": "unsigned",
+                    "signature": null,
+                    "verified": false,
+                    "verified_at": null
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/e470fece66281c098ad5667c2cfae8811b72cca6",
+            "node_id": "C_kwDOAhr4b9oAKGU0NzBmZWNlNjYyODFjMDk4YWQ1NjY3YzJjZmFlODgxMWI3MmNjYTY",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/a11b3d356c145665186cd75d8297059b28605bcb",
+                    "sha": "a11b3d356c145665186cd75d8297059b28605bcb",
+                    "url": "https://api.github.com/repos/cython/cython/commits/a11b3d356c145665186cd75d8297059b28605bcb"
+                }
+            ],
+            "sha": "e470fece66281c098ad5667c2cfae8811b72cca6",
+            "url": "https://api.github.com/repos/cython/cython/commits/e470fece66281c098ad5667c2cfae8811b72cca6"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/11f4daba11dcdef99d9c58b273fc8b237c7b2403/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-11T18:38:41Z",
+                    "email": "dw-git@d-woods.co.uk",
+                    "name": "da-woods"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-11T18:38:41Z",
+                    "email": "dw-git@d-woods.co.uk",
+                    "name": "da-woods"
+                },
+                "message": "Tidy up to use context properly",
+                "tree": {
+                    "sha": "5d908a517b6d52b72a00cb34ec96776597eeb34a",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/5d908a517b6d52b72a00cb34ec96776597eeb34a"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/11f4daba11dcdef99d9c58b273fc8b237c7b2403",
+                "verification": {
+                    "payload": null,
+                    "reason": "unsigned",
+                    "signature": null,
+                    "verified": false,
+                    "verified_at": null
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+                "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+                "followers_url": "https://api.github.com/users/da-woods/followers",
+                "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+                "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/da-woods",
+                "id": 10536947,
+                "login": "da-woods",
+                "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+                "organizations_url": "https://api.github.com/users/da-woods/orgs",
+                "received_events_url": "https://api.github.com/users/da-woods/received_events",
+                "repos_url": "https://api.github.com/users/da-woods/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/da-woods",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/11f4daba11dcdef99d9c58b273fc8b237c7b2403",
+            "node_id": "C_kwDOAhr4b9oAKDExZjRkYWJhMTFkY2RlZjk5ZDljNThiMjczZmM4YjIzN2M3YjI0MDM",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/e470fece66281c098ad5667c2cfae8811b72cca6",
+                    "sha": "e470fece66281c098ad5667c2cfae8811b72cca6",
+                    "url": "https://api.github.com/repos/cython/cython/commits/e470fece66281c098ad5667c2cfae8811b72cca6"
+                }
+            ],
+            "sha": "11f4daba11dcdef99d9c58b273fc8b237c7b2403",
+            "url": "https://api.github.com/repos/cython/cython/commits/11f4daba11dcdef99d9c58b273fc8b237c7b2403"
         }
     ],
     "commits_url": "https://api.github.com/repos/cython/cython/pulls/8196/commits",
@@ -1838,9 +2157,9 @@
             "private": false,
             "pull_request_creation_policy": "all",
             "pulls_url": "https://api.github.com/repos/da-woods/cython/pulls{/number}",
-            "pushed_at": "2026-12-08T21:10:28Z",
+            "pushed_at": "2026-12-13T11:47:25Z",
             "releases_url": "https://api.github.com/repos/da-woods/cython/releases{/id}",
-            "size": 87166,
+            "size": 86851,
             "ssh_url": "git@github.com:da-woods/cython.git",
             "stargazers_count": 2,
             "stargazers_url": "https://api.github.com/repos/da-woods/cython/stargazers",
@@ -1859,7 +2178,7 @@
             "watchers_count": 2,
             "web_commit_signoff_required": false
         },
-        "sha": "db29ebfc1bf87304bf6d9fae882f3c54e880ba0c",
+        "sha": "11f4daba11dcdef99d9c58b273fc8b237c7b2403",
         "user": {
             "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
             "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
@@ -1899,7 +2218,7 @@
         }
     ],
     "locked": false,
-    "merge_commit_sha": "aaa055ec0592bb78776a5aa6f860f389216be765",
+    "merge_commit_sha": "1ff2b981c0dbceaf4ecda7afb1199266827c4ce9",
     "merged_at": null,
     "milestone": null,
     "node_id": "PR_kwDOABDGAc8AAAABVP4naw",
@@ -1910,9 +2229,9 @@
     "review_comment_url": "https://api.github.com/repos/cython/cython/pulls/comments{/number}",
     "review_comments_url": "https://api.github.com/repos/cython/cython/pulls/8196/comments",
     "state": "open",
-    "statuses_url": "https://api.github.com/repos/cython/cython/statuses/db29ebfc1bf87304bf6d9fae882f3c54e880ba0c",
+    "statuses_url": "https://api.github.com/repos/cython/cython/statuses/11f4daba11dcdef99d9c58b273fc8b237c7b2403",
     "title": "Add testing on Pyodide",
-    "updated_at": "2026-12-08T21:10:29Z",
+    "updated_at": "2026-12-11T18:56:13Z",
     "url": "https://api.github.com/repos/cython/cython/pulls/8196",
     "user": {
         "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",

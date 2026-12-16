@@ -22,14 +22,39 @@
             "href": "https://api.github.com/repos/cython/cython/pulls/8176"
         },
         "statuses": {
-            "href": "https://api.github.com/repos/cython/cython/statuses/e12b5b0a487035fba66904314a1fdee187661d94"
+            "href": "https://api.github.com/repos/cython/cython/statuses/2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a"
         }
     },
     "active_lock_reason": null,
     "assignee": null,
     "assignees": [],
-    "author_association": "FIRST_TIME_CONTRIBUTOR",
-    "auto_merge": null,
+    "author_association": "CONTRIBUTOR",
+    "auto_merge": {
+        "commit_message": "Fix #6724\n\n### Minimal reproducer\n\nThe code in the issue hits the same path, because `2 ** n` is inferred\nas `double`.\n\n```cython\ndef f(double x):\n    i = x\n    i >>= 1\n    i >>= 1\n```\n\n```\nAttributeError: 'NoneType' object has no attribute 'is_numeric'\n  ... TypeInference.py, in infer_name_node_type -> spanning_type()\n```\n\n### Cause\n\n`double >> int` is not a valid C operation, so\n`IntBinopNode.compute_c_result_type()` returns `None` and the in-place\nassignment gets no inferred type. The entry type resolution already\nhandles this: it checks `if types and all(types)` and otherwise falls\nback to `py_object_type`. The per-name inference in\n`infer_name_node_type()` had no such check, and passed `None` to\n`spanning_type()`.\n\n### Fix\n\n`infer_name_node_type()` now also falls back to `py_object_type` when\none of the reaching assignments has no inferred type. With a single `i\n>>= 1` the variable already became a Python object. Now two or more do\nthe same, and the operation raises `TypeError` at runtime, like in\nPython.\n\n### Tests\n\n`tests/run/infer_invalid_c_binop.pyx` covers `>>=` twice, `2 ** n` in a\nloop as in the issue, `|=`, and the inferred type. It crashes the\ncompiler on master. 2708 related tests pass\n(infer/type_inference/typeof/pure/closure/generator/binop/inplace/pow/errors/compile,\nC and C++).\n\n### Before / after\n\nCompiling the code below and calling `f(1.0)`:\n\n```cython\ndef f(double x):\n    i = x\n    i >>= 1\n    i >>= 1\n    return i\n```\n\n| Before (master) | After (this PR) |\n|---|---|\n| `Compiler crash in AnalyseExpressionsTransform`<br>`AttributeError:\n'NoneType' object has no attribute 'is_array'` | Compiles, then raises\n`TypeError: unsupported operand type(s) for >>=: 'float' and 'int'` at\nruntime (same as plain Python) |\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\nCo-authored-by: Matus Valo <matusvalo@users.noreply.github.com>",
+        "commit_title": "Fix crash inferring a type after an invalid C operation (#8176)",
+        "enabled_by": {
+            "avatar_url": "https://avatars.githubusercontent.com/u/827060?v=4",
+            "events_url": "https://api.github.com/users/matusvalo/events{/privacy}",
+            "followers_url": "https://api.github.com/users/matusvalo/followers",
+            "following_url": "https://api.github.com/users/matusvalo/following{/other_user}",
+            "gists_url": "https://api.github.com/users/matusvalo/gists{/gist_id}",
+            "gravatar_id": "",
+            "html_url": "https://github.com/matusvalo",
+            "id": 827060,
+            "login": "matusvalo",
+            "node_id": "MDQ6VXNlcjgyNzA2MA==",
+            "organizations_url": "https://api.github.com/users/matusvalo/orgs",
+            "received_events_url": "https://api.github.com/users/matusvalo/received_events",
+            "repos_url": "https://api.github.com/users/matusvalo/repos",
+            "site_admin": false,
+            "starred_url": "https://api.github.com/users/matusvalo/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/matusvalo/subscriptions",
+            "type": "User",
+            "url": "https://api.github.com/users/matusvalo",
+            "user_view_type": "public"
+        },
+        "merge_method": "squash"
+    },
     "base": {
         "label": "cython:master",
         "ref": "master",
@@ -55,8 +80,8 @@
             "downloads_url": "https://api.github.com/repos/cython/cython/downloads",
             "events_url": "https://api.github.com/repos/cython/cython/events",
             "fork": false,
-            "forks": 1667,
-            "forks_count": 1667,
+            "forks": 1678,
+            "forks_count": 1678,
             "forks_url": "https://api.github.com/repos/cython/cython/forks",
             "full_name": "cython/cython",
             "git_commits_url": "https://api.github.com/repos/cython/cython/git/commits{/sha}",
@@ -95,8 +120,8 @@
             "name": "cython",
             "node_id": "MDEwOlJlcG9zaXRvcnkxMDk5MjY1",
             "notifications_url": "https://api.github.com/repos/cython/cython/notifications{?since,all,participating}",
-            "open_issues": 1566,
-            "open_issues_count": 1566,
+            "open_issues": 1565,
+            "open_issues_count": 1565,
             "owner": {
                 "avatar_url": "https://avatars.githubusercontent.com/u/486082?v=4",
                 "events_url": "https://api.github.com/users/cython/events{/privacy}",
@@ -121,11 +146,11 @@
             "private": false,
             "pull_request_creation_policy": "all",
             "pulls_url": "https://api.github.com/repos/cython/cython/pulls{/number}",
-            "pushed_at": "2026-12-01T23:15:13Z",
+            "pushed_at": "2026-12-14T20:44:06Z",
             "releases_url": "https://api.github.com/repos/cython/cython/releases{/id}",
-            "size": 82822,
+            "size": 82976,
             "ssh_url": "git@github.com:cython/cython.git",
-            "stargazers_count": 10909,
+            "stargazers_count": 10914,
             "stargazers_url": "https://api.github.com/repos/cython/cython/stargazers",
             "statuses_url": "https://api.github.com/repos/cython/cython/statuses/{sha}",
             "subscribers_url": "https://api.github.com/repos/cython/cython/subscribers",
@@ -144,14 +169,14 @@
                 "python"
             ],
             "trees_url": "https://api.github.com/repos/cython/cython/git/trees{/sha}",
-            "updated_at": "2026-12-02T11:11:29Z",
+            "updated_at": "2026-12-15T13:02:44Z",
             "url": "https://api.github.com/repos/cython/cython",
             "visibility": "public",
-            "watchers": 10909,
-            "watchers_count": 10909,
+            "watchers": 10914,
+            "watchers_count": 10914,
             "web_commit_signoff_required": false
         },
-        "sha": "6624549e7fcadd60f80c62b08e20300296442e6e",
+        "sha": "48cbf26031f892fc29398d61711e3ea2613fa020",
         "user": {
             "avatar_url": "https://avatars.githubusercontent.com/u/486082?v=4",
             "events_url": "https://api.github.com/users/cython/events{/privacy}",
@@ -175,7 +200,7 @@
         }
     },
     "body": "Fix #6724\n\n### Minimal reproducer\n\nThe code in the issue hits the same path, because `2 ** n` is inferred as `double`.\n\n```cython\ndef f(double x):\n    i = x\n    i >>= 1\n    i >>= 1\n```\n\n```\nAttributeError: 'NoneType' object has no attribute 'is_numeric'\n  ... TypeInference.py, in infer_name_node_type -> spanning_type()\n```\n\n### Cause\n\n`double >> int` is not a valid C operation, so `IntBinopNode.compute_c_result_type()` returns `None` and the in-place assignment gets no inferred type. The entry type resolution already handles this: it checks `if types and all(types)` and otherwise falls back to `py_object_type`. The per-name inference in `infer_name_node_type()` had no such check, and passed `None` to `spanning_type()`.\n\n### Fix\n\n`infer_name_node_type()` now also falls back to `py_object_type` when one of the reaching assignments has no inferred type. With a single `i >>= 1` the variable already became a Python object. Now two or more do the same, and the operation raises `TypeError` at runtime, like in Python.\n\n### Tests\n\n`tests/run/infer_invalid_c_binop.pyx` covers `>>=` twice, `2 ** n` in a loop as in the issue, `|=`, and the inferred type. It crashes the compiler on master. 2708 related tests pass (infer/type_inference/typeof/pure/closure/generator/binop/inplace/pow/errors/compile, C and C++).\n\n### Before / after\n\nCompiling the code below and calling `f(1.0)`:\n\n```cython\ndef f(double x):\n    i = x\n    i >>= 1\n    i >>= 1\n    return i\n```\n\n| Before (master) | After (this PR) |\n|---|---|\n| `Compiler crash in AnalyseExpressionsTransform`<br>`AttributeError: 'NoneType' object has no attribute 'is_array'` | Compiles, then raises `TypeError: unsupported operand type(s) for >>=: 'float' and 'int'` at runtime (same as plain Python) |\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
-    "closed_at": null,
+    "closed_at": "2026-12-14T18:37:47Z",
     "comment_data": [
         {
             "_links": {
@@ -189,9 +214,9 @@
                     "href": "https://api.github.com/repos/cython/cython/pulls/comments/4753835223"
                 }
             },
-            "author_association": "NONE",
+            "author_association": "CONTRIBUTOR",
             "body": "If an assignment has no inferred type (here `IntBinopNode.compute_c_result_type()` returns `None` for `double >> int`), the variable falls back to `py_object_type`. The entry-level resolution further below already does this with `if types and all(types)`. This makes the per-name inference consistent with it instead of passing `None` into `spanning_type()`.",
-            "commit_id": "e12b5b0a487035fba66904314a1fdee187661d94",
+            "commit_id": "2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
             "copilot_code_review_severity": null,
             "copilot_code_review_sources": [],
             "created_at": "2026-12-01T12:07:06Z",
@@ -261,7 +286,7 @@
                     "href": "https://api.github.com/repos/cython/cython/pulls/comments/4753835233"
                 }
             },
-            "author_association": "NONE",
+            "author_association": "CONTRIBUTOR",
             "body": "The pattern from the issue: `2 ** n` is inferred as `double`, so the `>>=` in the loop hits the same path.",
             "commit_id": "e12b5b0a487035fba66904314a1fdee187661d94",
             "copilot_code_review_severity": null,
@@ -271,14 +296,14 @@
             "html_url": "https://github.com/cython/cython/pull/8176#discussion_r4753835233",
             "id": 4753835233,
             "is_copilot_code_review": false,
-            "line": 28,
+            "line": null,
             "node_id": "PRRC_kwDOABDGAc8AAAABG1nE4Q",
             "original_commit_id": "e12b5b0a487035fba66904314a1fdee187661d94",
             "original_line": 28,
             "original_position": 28,
             "original_start_line": null,
             "path": "tests/run/infer_invalid_c_binop.pyx",
-            "position": 28,
+            "position": 1,
             "pull_request_review_id": 6130952162,
             "pull_request_url": "https://api.github.com/repos/cython/cython/pulls/8176",
             "reactions": {
@@ -333,9 +358,9 @@
                     "href": "https://api.github.com/repos/cython/cython/pulls/comments/4753835247"
                 }
             },
-            "author_association": "NONE",
+            "author_association": "CONTRIBUTOR",
             "body": "Checks the inferred type directly: the variable becomes a Python object, as it already did with a single invalid assignment.",
-            "commit_id": "e12b5b0a487035fba66904314a1fdee187661d94",
+            "commit_id": "2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
             "copilot_code_review_severity": null,
             "copilot_code_review_sources": [],
             "created_at": "2026-12-01T12:07:06Z",
@@ -343,14 +368,14 @@
             "html_url": "https://github.com/cython/cython/pull/8176#discussion_r4753835247",
             "id": 4753835247,
             "is_copilot_code_review": false,
-            "line": 46,
+            "line": 49,
             "node_id": "PRRC_kwDOABDGAc8AAAABG1nE7w",
             "original_commit_id": "e12b5b0a487035fba66904314a1fdee187661d94",
             "original_line": 46,
             "original_position": 46,
             "original_start_line": null,
             "path": "tests/run/infer_invalid_c_binop.pyx",
-            "position": 46,
+            "position": 49,
             "pull_request_review_id": 6130952162,
             "pull_request_url": "https://api.github.com/repos/cython/cython/pulls/8176",
             "reactions": {
@@ -477,6 +502,262 @@
             ],
             "sha": "e12b5b0a487035fba66904314a1fdee187661d94",
             "url": "https://api.github.com/repos/cython/cython/commits/e12b5b0a487035fba66904314a1fdee187661d94"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/827060?v=4",
+                "events_url": "https://api.github.com/users/matusvalo/events{/privacy}",
+                "followers_url": "https://api.github.com/users/matusvalo/followers",
+                "following_url": "https://api.github.com/users/matusvalo/following{/other_user}",
+                "gists_url": "https://api.github.com/users/matusvalo/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/matusvalo",
+                "id": 827060,
+                "login": "matusvalo",
+                "node_id": "MDQ6VXNlcjgyNzA2MA==",
+                "organizations_url": "https://api.github.com/users/matusvalo/orgs",
+                "received_events_url": "https://api.github.com/users/matusvalo/received_events",
+                "repos_url": "https://api.github.com/users/matusvalo/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/matusvalo/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/matusvalo/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/matusvalo",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/9452b5e1ac1ec5863bfdac9db060925603c73147/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-13T19:35:39Z",
+                    "email": "matusvalo@users.noreply.github.com",
+                    "name": "Matus Valo"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-13T19:35:39Z",
+                    "email": "matusvalo@users.noreply.github.com",
+                    "name": "Matus Valo"
+                },
+                "message": "Minor test improvements",
+                "tree": {
+                    "sha": "a28a168d2f2dd6815f7121d1669f4413d48e451f",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/a28a168d2f2dd6815f7121d1669f4413d48e451f"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/9452b5e1ac1ec5863bfdac9db060925603c73147",
+                "verification": {
+                    "payload": null,
+                    "reason": "unsigned",
+                    "signature": null,
+                    "verified": false,
+                    "verified_at": null
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/827060?v=4",
+                "events_url": "https://api.github.com/users/matusvalo/events{/privacy}",
+                "followers_url": "https://api.github.com/users/matusvalo/followers",
+                "following_url": "https://api.github.com/users/matusvalo/following{/other_user}",
+                "gists_url": "https://api.github.com/users/matusvalo/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/matusvalo",
+                "id": 827060,
+                "login": "matusvalo",
+                "node_id": "MDQ6VXNlcjgyNzA2MA==",
+                "organizations_url": "https://api.github.com/users/matusvalo/orgs",
+                "received_events_url": "https://api.github.com/users/matusvalo/received_events",
+                "repos_url": "https://api.github.com/users/matusvalo/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/matusvalo/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/matusvalo/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/matusvalo",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/9452b5e1ac1ec5863bfdac9db060925603c73147",
+            "node_id": "C_kwDOV0QaHdoAKDk0NTJiNWUxYWMxZWM1ODYzYmZkYWM5ZGIwNjA5MjU2MDNjNzMxNDc",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/e12b5b0a487035fba66904314a1fdee187661d94",
+                    "sha": "e12b5b0a487035fba66904314a1fdee187661d94",
+                    "url": "https://api.github.com/repos/cython/cython/commits/e12b5b0a487035fba66904314a1fdee187661d94"
+                }
+            ],
+            "sha": "9452b5e1ac1ec5863bfdac9db060925603c73147",
+            "url": "https://api.github.com/repos/cython/cython/commits/9452b5e1ac1ec5863bfdac9db060925603c73147"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/827060?v=4",
+                "events_url": "https://api.github.com/users/matusvalo/events{/privacy}",
+                "followers_url": "https://api.github.com/users/matusvalo/followers",
+                "following_url": "https://api.github.com/users/matusvalo/following{/other_user}",
+                "gists_url": "https://api.github.com/users/matusvalo/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/matusvalo",
+                "id": 827060,
+                "login": "matusvalo",
+                "node_id": "MDQ6VXNlcjgyNzA2MA==",
+                "organizations_url": "https://api.github.com/users/matusvalo/orgs",
+                "received_events_url": "https://api.github.com/users/matusvalo/received_events",
+                "repos_url": "https://api.github.com/users/matusvalo/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/matusvalo/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/matusvalo/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/matusvalo",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/413c4cc46a41115159befe6f57b02e98c7d541f1/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-13T19:36:58Z",
+                    "email": "matusvalo@users.noreply.github.com",
+                    "name": "mv-python"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-13T19:36:58Z",
+                    "email": "noreply@github.com",
+                    "name": "GitHub"
+                },
+                "message": "Merge branch 'master' into infer-invalid-c-binop-type",
+                "tree": {
+                    "sha": "23d2379e227a21552d8712043e57364af26fb5fc",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/23d2379e227a21552d8712043e57364af26fb5fc"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/413c4cc46a41115159befe6f57b02e98c7d541f1",
+                "verification": {
+                    "payload": "tree 23d2379e227a21552d8712043e57364af26fb5fc\nparent 9452b5e1ac1ec5863bfdac9db060925603c73147\nparent 09ceee1fc88bcac40062beb3d600e1828f4557aa\nauthor mv-python <matusvalo@users.noreply.github.com> 1797190618 +0100\ncommitter GitHub <noreply@github.com> 1797190618 +0100\n\nMerge branch 'master' into infer-invalid-c-binop-type",
+                    "reason": "valid",
+                    "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrHvPaCRC1aQ7uu5UhlAAANeUQAJBd7Ljr0iBrybaIuq6U8uMI\n8iLbQnlG8GHOYAzG5KDJLtTZgQkPlAsqEMV2g9ijdialz1i5b0dfzIFEfHb9fskk\n5pGjSDep52sEwGmrw9+TLcbsOdQz409lA7DZ4C7jp9S135v2nCxunBuhT4zEFMNW\nGggHHDTzwt7Wi0qsdV7YqSNAWu4w0V2DGS4uLUhG4WwaCYDnFZ2NHzwpFsO2DsR1\nL94n9gNhI8U9OpcqQETuSSrdiIEq1ABJw7tGW9iLgJzsPOEnYk4n1OkOmNYXh01a\nG9k9a9S61/WZJ08VhRWWViV8V4qgvD7GdQclSLRYCvBYPiULag1+ABmZnLYztt9F\nKmiCmHAJjgessE29D76ywECdeDTO9gGl1bEQ42kzo2Etznd/ZlwYuRElb9/asKJr\ntuly+9wIpULpO1oGPS5Yx6AkeXMlJy9hvJyXRlY0BXerXadyANaX822GBgNqmWHM\nagRTZ/vFkym6+rMtk2RDkecblSfwTqBHBCmYBOJZVE7tYGGS4Fap32qSoQFvOdNY\nkpqEsYT3o2OS+Q1uQ41cNyuyf9tYv++6gla0RSViQUYiJKKVczqbuhbqObAcLEbC\nnDW0dMEMCLvIApIafVEAi0kQVml72f3hJKO8eWj2U7KfPmFIVW8nblJQ0tQr/fwJ\nVj+HhgqlEPlimDvJrd2e\n=srw8\n-----END PGP SIGNATURE-----\n",
+                    "verified": true,
+                    "verified_at": "2026-12-13T19:36:59Z"
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+                "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+                "followers_url": "https://api.github.com/users/web-flow/followers",
+                "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+                "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/web-flow",
+                "id": 19864447,
+                "login": "web-flow",
+                "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+                "organizations_url": "https://api.github.com/users/web-flow/orgs",
+                "received_events_url": "https://api.github.com/users/web-flow/received_events",
+                "repos_url": "https://api.github.com/users/web-flow/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/web-flow",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/413c4cc46a41115159befe6f57b02e98c7d541f1",
+            "node_id": "C_kwDOV0QaHdoAKDQxM2M0Y2M0NmE0MTExNTE1OWJlZmU2ZjU3YjAyZTk4YzdkNTQxZjE",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/9452b5e1ac1ec5863bfdac9db060925603c73147",
+                    "sha": "9452b5e1ac1ec5863bfdac9db060925603c73147",
+                    "url": "https://api.github.com/repos/cython/cython/commits/9452b5e1ac1ec5863bfdac9db060925603c73147"
+                },
+                {
+                    "html_url": "https://github.com/cython/cython/commit/09ceee1fc88bcac40062beb3d600e1828f4557aa",
+                    "sha": "09ceee1fc88bcac40062beb3d600e1828f4557aa",
+                    "url": "https://api.github.com/repos/cython/cython/commits/09ceee1fc88bcac40062beb3d600e1828f4557aa"
+                }
+            ],
+            "sha": "413c4cc46a41115159befe6f57b02e98c7d541f1",
+            "url": "https://api.github.com/repos/cython/cython/commits/413c4cc46a41115159befe6f57b02e98c7d541f1"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/827060?v=4",
+                "events_url": "https://api.github.com/users/matusvalo/events{/privacy}",
+                "followers_url": "https://api.github.com/users/matusvalo/followers",
+                "following_url": "https://api.github.com/users/matusvalo/following{/other_user}",
+                "gists_url": "https://api.github.com/users/matusvalo/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/matusvalo",
+                "id": 827060,
+                "login": "matusvalo",
+                "node_id": "MDQ6VXNlcjgyNzA2MA==",
+                "organizations_url": "https://api.github.com/users/matusvalo/orgs",
+                "received_events_url": "https://api.github.com/users/matusvalo/received_events",
+                "repos_url": "https://api.github.com/users/matusvalo/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/matusvalo/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/matusvalo/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/matusvalo",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-14T14:47:23Z",
+                    "email": "matusvalo@users.noreply.github.com",
+                    "name": "mv-python"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-14T14:47:23Z",
+                    "email": "noreply@github.com",
+                    "name": "GitHub"
+                },
+                "message": "Merge branch 'master' into infer-invalid-c-binop-type",
+                "tree": {
+                    "sha": "7f57bb3beecb939f343f72cc1e424be2a9dd7ad6",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/7f57bb3beecb939f343f72cc1e424be2a9dd7ad6"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
+                "verification": {
+                    "payload": "tree 7f57bb3beecb939f343f72cc1e424be2a9dd7ad6\nparent 413c4cc46a41115159befe6f57b02e98c7d541f1\nparent 48cbf26031f892fc29398d61711e3ea2613fa020\nauthor mv-python <matusvalo@users.noreply.github.com> 1797259643 +0100\ncommitter GitHub <noreply@github.com> 1797259643 +0100\n\nMerge branch 'master' into infer-invalid-c-binop-type",
+                    "reason": "valid",
+                    "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrIAF7CRC1aQ7uu5UhlAAArtsQAHgOEOTXyrGTtahBL42yroIr\nComLiRQ+u3U1NDPcCBjNnNWC91Jc1poe+/Ax9+mkgcCM7bRXzAKhh4tYUosqakZ2\nSnofrs+XGIaGy3YAVUK+4WVsHt+oTg44qSW2+SrbjofnN9t7dSgszDc90xEmA7tc\n9ys3hkyqE8vZXk/JmSwSwY+1Hrg6UrihceYIKk5EC9Nmj7tTZm1E8DNUUQ19er4R\npsu1TT6FBKrUuQm/51AvKcrwUiG9oFsKvWKPVx0mSTGLE1W1Pu2c9joUStq+Ouz/\nzx14RhKlqa5Q9AX8RGr3HJAtFUAaKqqscmiEXdUortKXmlPkUM+hcLjXm1neqioL\nKa1P6hNyU/gUdonSo4Qz10Q1LmT+9E0EpuAlM8klsUh6cdsV6sBEfd8MvlmCPVx/\n23w5vJ805e0WFq7fTF4Hgq3Bi32EjrivYBWu1ZWS+/jVttWkWW0RQ+4Nofwws5om\nj6XTh8+EmFYP1owKQVcHg23v9XVtu/pn3kKa5OMVZSA34R3dlPtMybGdg+7wWlPS\nW54oT0+SpsXcPjwMZrA/hM0b5DTnM5UFatTOUKMjMoekmZ8vgCeYSO0xhqqCTzel\nljhxkQy4hV7GBpmN2S1c5QHOZaIYLPxUiB52GSuPPj/Q7qs5vNli+g1wwUxl8X7t\nMF/NzheDCFyThWcaZ7QC\n=EIRG\n-----END PGP SIGNATURE-----\n",
+                    "verified": true,
+                    "verified_at": "2026-12-14T14:47:24Z"
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+                "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+                "followers_url": "https://api.github.com/users/web-flow/followers",
+                "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+                "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/web-flow",
+                "id": 19864447,
+                "login": "web-flow",
+                "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+                "organizations_url": "https://api.github.com/users/web-flow/orgs",
+                "received_events_url": "https://api.github.com/users/web-flow/received_events",
+                "repos_url": "https://api.github.com/users/web-flow/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/web-flow",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
+            "node_id": "C_kwDOV0QaHdoAKDJhOWQ5YjNiOGZmYTE0MGFkYmRkNDVhMDJkZWM5M2EyZDRmNWYzN2E",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/413c4cc46a41115159befe6f57b02e98c7d541f1",
+                    "sha": "413c4cc46a41115159befe6f57b02e98c7d541f1",
+                    "url": "https://api.github.com/repos/cython/cython/commits/413c4cc46a41115159befe6f57b02e98c7d541f1"
+                },
+                {
+                    "html_url": "https://github.com/cython/cython/commit/48cbf26031f892fc29398d61711e3ea2613fa020",
+                    "sha": "48cbf26031f892fc29398d61711e3ea2613fa020",
+                    "url": "https://api.github.com/repos/cython/cython/commits/48cbf26031f892fc29398d61711e3ea2613fa020"
+                }
+            ],
+            "sha": "2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
+            "url": "https://api.github.com/repos/cython/cython/commits/2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a"
         }
     ],
     "commits_url": "https://api.github.com/repos/cython/cython/pulls/8176/commits",
@@ -548,8 +829,8 @@
             "name": "cython",
             "node_id": "R_kgDOV0QaHQ",
             "notifications_url": "https://api.github.com/repos/Syogo-Suganoya/cython/notifications{?since,all,participating}",
-            "open_issues": 7,
-            "open_issues_count": 7,
+            "open_issues": 6,
+            "open_issues_count": 6,
             "owner": {
                 "avatar_url": "https://avatars.githubusercontent.com/u/55225064?v=4",
                 "events_url": "https://api.github.com/users/Syogo-Suganoya/events{/privacy}",
@@ -574,9 +855,9 @@
             "private": false,
             "pull_request_creation_policy": "all",
             "pulls_url": "https://api.github.com/repos/Syogo-Suganoya/cython/pulls{/number}",
-            "pushed_at": "2026-12-01T12:15:15Z",
+            "pushed_at": "2026-12-14T23:06:27Z",
             "releases_url": "https://api.github.com/repos/Syogo-Suganoya/cython/releases{/id}",
-            "size": 78870,
+            "size": 79067,
             "ssh_url": "git@github.com:Syogo-Suganoya/cython.git",
             "stargazers_count": 0,
             "stargazers_url": "https://api.github.com/repos/Syogo-Suganoya/cython/stargazers",
@@ -595,7 +876,7 @@
             "watchers_count": 0,
             "web_commit_signoff_required": false
         },
-        "sha": "e12b5b0a487035fba66904314a1fdee187661d94",
+        "sha": "2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
         "user": {
             "avatar_url": "https://avatars.githubusercontent.com/u/55225064?v=4",
             "events_url": "https://api.github.com/users/Syogo-Suganoya/events{/privacy}",
@@ -621,11 +902,71 @@
     "html_url": "https://github.com/cython/cython/pull/8176",
     "id": 5585342721,
     "issue_url": "https://api.github.com/repos/cython/cython/issues/8176",
-    "labels": [],
+    "labels": [
+        {
+            "archived_at": null,
+            "archived_by": null,
+            "color": "444444",
+            "default": false,
+            "description": null,
+            "id": 425553654,
+            "name": "defect",
+            "node_id": "MDU6TGFiZWw0MjU1NTM2NTQ=",
+            "url": "https://api.github.com/repos/cython/cython/labels/defect"
+        },
+        {
+            "archived_at": null,
+            "archived_by": null,
+            "color": "444444",
+            "default": false,
+            "description": null,
+            "id": 425558824,
+            "name": "Type Analysis",
+            "node_id": "MDU6TGFiZWw0MjU1NTg4MjQ=",
+            "url": "https://api.github.com/repos/cython/cython/labels/Type%20Analysis"
+        }
+    ],
     "locked": false,
-    "merge_commit_sha": "295292fce605774acbc29e4d009ee61f7e1f12fb",
-    "merged_at": null,
-    "milestone": null,
+    "merge_commit_sha": "188da7bf03548a51d2d28c122b0a276021495f3e",
+    "merged_at": "2026-12-14T18:37:47Z",
+    "milestone": {
+        "closed_at": null,
+        "closed_issues": 15,
+        "created_at": "2026-11-28T09:53:21Z",
+        "creator": {
+            "avatar_url": "https://avatars.githubusercontent.com/u/10536947?v=4",
+            "events_url": "https://api.github.com/users/da-woods/events{/privacy}",
+            "followers_url": "https://api.github.com/users/da-woods/followers",
+            "following_url": "https://api.github.com/users/da-woods/following{/other_user}",
+            "gists_url": "https://api.github.com/users/da-woods/gists{/gist_id}",
+            "gravatar_id": "",
+            "html_url": "https://github.com/da-woods",
+            "id": 10536947,
+            "login": "da-woods",
+            "node_id": "MDQ6VXNlcjEwNTM2OTQ3",
+            "organizations_url": "https://api.github.com/users/da-woods/orgs",
+            "received_events_url": "https://api.github.com/users/da-woods/received_events",
+            "repos_url": "https://api.github.com/users/da-woods/repos",
+            "site_admin": false,
+            "starred_url": "https://api.github.com/users/da-woods/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/da-woods/subscriptions",
+            "type": "User",
+            "url": "https://api.github.com/users/da-woods",
+            "user_view_type": "public"
+        },
+        "description": "",
+        "due_on": null,
+        "html_url": "https://github.com/cython/cython/milestone/135",
+        "id": 19982911,
+        "labels_url": "https://api.github.com/repos/cython/cython/milestones/135/labels",
+        "node_id": "MI_kwDOABDGAc4BMOo_",
+        "number": 135,
+        "open_issues": 5,
+        "state": "open",
+        "title": "3.3.3",
+        "updated_at": "2026-12-14T20:46:31Z",
+        "url": "https://api.github.com/repos/cython/cython/milestones/135"
+    },
     "node_id": "PR_kwDOABDGAc8AAAABTOmRAQ",
     "number": 8176,
     "patch_url": "https://github.com/cython/cython/pull/8176.patch",
@@ -633,10 +974,10 @@
     "requested_teams": [],
     "review_comment_url": "https://api.github.com/repos/cython/cython/pulls/comments{/number}",
     "review_comments_url": "https://api.github.com/repos/cython/cython/pulls/8176/comments",
-    "state": "open",
-    "statuses_url": "https://api.github.com/repos/cython/cython/statuses/e12b5b0a487035fba66904314a1fdee187661d94",
+    "state": "closed",
+    "statuses_url": "https://api.github.com/repos/cython/cython/statuses/2a9d9b3b8ffa140adbdd45a02dec93a2d4f5f37a",
     "title": "Fix crash inferring a type after an invalid C operation",
-    "updated_at": "2026-12-01T12:07:07Z",
+    "updated_at": "2026-12-14T23:06:28Z",
     "url": "https://api.github.com/repos/cython/cython/pulls/8176",
     "user": {
         "avatar_url": "https://avatars.githubusercontent.com/u/55225064?v=4",
