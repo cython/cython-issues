@@ -22,14 +22,39 @@
             "href": "https://api.github.com/repos/cython/cython/pulls/8159"
         },
         "statuses": {
-            "href": "https://api.github.com/repos/cython/cython/statuses/b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45"
+            "href": "https://api.github.com/repos/cython/cython/statuses/8199ec8e90eaa35df5064fb1a2a41766a81fc269"
         }
     },
     "active_lock_reason": null,
     "assignee": null,
     "assignees": [],
-    "author_association": "FIRST_TIME_CONTRIBUTOR",
-    "auto_merge": null,
+    "author_association": "CONTRIBUTOR",
+    "auto_merge": {
+        "commit_message": "Fixes https://github.com/cython/cython/issues/8158\n\nSince https://github.com/cython/cython/pull/7489,\n`setup_test_directory()` adds `CYTHON_REFNANNY` to `CDEFS`,\nbut it only runs in the main process. The worker processes of\n`runtests.py -jN` only inherit `CDEFS` if they are forked, so with\n`forkserver` (the default on Linux since Python 3.14) and `spawn`\n(macOS, Windows) they compiled all tests without refnanny. CI runs\n`-j7`, so its Linux jobs on 3.14 and later and all macOS and Windows\njobs have had no reference count checks since February. The issue has a\nreproducer, and a known leak (https://github.com/cython/cython/pull/8156) that passes because of this.\n\n- `runtests()` adds the define again, as it did before https://github.com/cython/cython/pull/7489:\n  it runs in every test process. `setup_test_directory()` still builds the refnanny module once,\n  and the workers find it through `sys.path`, which `spawn` and `forkserver` pass on.\n- The `--debug-*` options were lost in the workers too. They are now options\n  of the argument parser, which collects them in `options.debug_flags`.\n  `main()` sets them right after parsing, before anything imports the compiler modules,\n  which read some of them at import time, and `runtests_callback()` sets them again\n  in the worker processes.\n- `tests/run/refnanny_enabled.pyx` checks that it was compiled with `CYTHON_REFNANNY`.\n  Its new `refnanny` tag excludes it when `runtests.py` runs without refnanny\n  (`--no-refnanny`, PyPy, GraalPy). On master it fails with `-j2` on 3.14 and passes with `-j1`.\n\nI didn't force the `fork` start method instead: Windows doesn't have it, it isn't safe on macOS,\nand it would fork a multi-threaded process here, since `ProcessPoolExecutor`\nstarts the workers on the first `submit()`, when the time stamper thread is already running.\n\nTested on Linux with GitHub's CPython builds and the CFLAGS of `Tools/ci-run.sh`:\n- `refnanny_enabled` passes with `-j1` and `-j2` on 3.13t, 3.14, 3.14t, 3.15 and 3.15t,\n  and `--no-refnanny` skips it. The `break` leak of #8156 is reported again with `-j2`.\n- `--debug-trace-code-generation` now writes the same trace with `-j2` as with `-j1`\n  (24 comments in the C file of a small test, none with `-j2` before).\n- With refnanny active in the workers, refnanny reports no errors in the existing tests:\n  the full suite (C and C++) on 3.14 (23,041 tests) and 3.14t (23,037 tests), 3.14 with\n  `-DCYTHON_USE_MODULE_STATE=1` and with `--limited-api` (C and C++), and 3.15 and 3.15t (C).\n  So this shouldn't turn the Linux jobs red. I couldn't test macOS and Windows.\n- The only failures in these runs have other causes. `embed_modules` and `EmbedTest`\n  can't find libpython here because the `LIBDIR` of GitHub's builds is under `/opt/hostedtoolcache`;\n  with the builds mounted there, as on the runners, they pass. In the `--limited-api` run,\n  `common_utility_types` failed because I hadn't built Cython with `--cython-limited-api` as CI does:\n  the refnanny module then registers a second `_cython_*` module (the same happens on master\n  with `-j1`). With that build, it passes.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01GwUvhmzgfkiZ6vo4uGyesN\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+        "commit_title": "Test runner: Enable refnanny in the worker processes of parallel runs (GH-8159)",
+        "enabled_by": {
+            "avatar_url": "https://avatars.githubusercontent.com/u/491659?v=4",
+            "events_url": "https://api.github.com/users/scoder/events{/privacy}",
+            "followers_url": "https://api.github.com/users/scoder/followers",
+            "following_url": "https://api.github.com/users/scoder/following{/other_user}",
+            "gists_url": "https://api.github.com/users/scoder/gists{/gist_id}",
+            "gravatar_id": "",
+            "html_url": "https://github.com/scoder",
+            "id": 491659,
+            "login": "scoder",
+            "node_id": "MDQ6VXNlcjQ5MTY1OQ==",
+            "organizations_url": "https://api.github.com/users/scoder/orgs",
+            "received_events_url": "https://api.github.com/users/scoder/received_events",
+            "repos_url": "https://api.github.com/users/scoder/repos",
+            "site_admin": false,
+            "starred_url": "https://api.github.com/users/scoder/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/scoder/subscriptions",
+            "type": "User",
+            "url": "https://api.github.com/users/scoder",
+            "user_view_type": "public"
+        },
+        "merge_method": "squash"
+    },
     "base": {
         "label": "cython:master",
         "ref": "master",
@@ -55,8 +80,8 @@
             "downloads_url": "https://api.github.com/repos/cython/cython/downloads",
             "events_url": "https://api.github.com/repos/cython/cython/events",
             "fork": false,
-            "forks": 1663,
-            "forks_count": 1663,
+            "forks": 1684,
+            "forks_count": 1684,
             "forks_url": "https://api.github.com/repos/cython/cython/forks",
             "full_name": "cython/cython",
             "git_commits_url": "https://api.github.com/repos/cython/cython/git/commits{/sha}",
@@ -95,8 +120,8 @@
             "name": "cython",
             "node_id": "MDEwOlJlcG9zaXRvcnkxMDk5MjY1",
             "notifications_url": "https://api.github.com/repos/cython/cython/notifications{?since,all,participating}",
-            "open_issues": 1558,
-            "open_issues_count": 1558,
+            "open_issues": 1597,
+            "open_issues_count": 1597,
             "owner": {
                 "avatar_url": "https://avatars.githubusercontent.com/u/486082?v=4",
                 "events_url": "https://api.github.com/users/cython/events{/privacy}",
@@ -121,11 +146,11 @@
             "private": false,
             "pull_request_creation_policy": "all",
             "pulls_url": "https://api.github.com/repos/cython/cython/pulls{/number}",
-            "pushed_at": "2026-11-25T05:37:30Z",
+            "pushed_at": "2026-12-23T10:42:56Z",
             "releases_url": "https://api.github.com/repos/cython/cython/releases{/id}",
-            "size": 83162,
+            "size": 81708,
             "ssh_url": "git@github.com:cython/cython.git",
-            "stargazers_count": 10901,
+            "stargazers_count": 10925,
             "stargazers_url": "https://api.github.com/repos/cython/cython/stargazers",
             "statuses_url": "https://api.github.com/repos/cython/cython/statuses/{sha}",
             "subscribers_url": "https://api.github.com/repos/cython/cython/subscribers",
@@ -144,14 +169,14 @@
                 "python"
             ],
             "trees_url": "https://api.github.com/repos/cython/cython/git/trees{/sha}",
-            "updated_at": "2026-11-27T03:41:59Z",
+            "updated_at": "2026-12-23T15:18:37Z",
             "url": "https://api.github.com/repos/cython/cython",
             "visibility": "public",
-            "watchers": 10901,
-            "watchers_count": 10901,
+            "watchers": 10925,
+            "watchers_count": 10925,
             "web_commit_signoff_required": false
         },
-        "sha": "d1bb620811b0cf7e9f3fe4fb77ccb3d40a38f6c0",
+        "sha": "d63026e4f4918e53f8705e484bb9cbf953757976",
         "user": {
             "avatar_url": "https://avatars.githubusercontent.com/u/486082?v=4",
             "events_url": "https://api.github.com/users/cython/events{/privacy}",
@@ -559,6 +584,93 @@
             ],
             "sha": "b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45",
             "url": "https://api.github.com/repos/cython/cython/commits/b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45"
+        },
+        {
+            "author": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/491659?v=4",
+                "events_url": "https://api.github.com/users/scoder/events{/privacy}",
+                "followers_url": "https://api.github.com/users/scoder/followers",
+                "following_url": "https://api.github.com/users/scoder/following{/other_user}",
+                "gists_url": "https://api.github.com/users/scoder/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/scoder",
+                "id": 491659,
+                "login": "scoder",
+                "node_id": "MDQ6VXNlcjQ5MTY1OQ==",
+                "organizations_url": "https://api.github.com/users/scoder/orgs",
+                "received_events_url": "https://api.github.com/users/scoder/received_events",
+                "repos_url": "https://api.github.com/users/scoder/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/scoder/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/scoder/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/scoder",
+                "user_view_type": "public"
+            },
+            "comments_url": "https://api.github.com/repos/cython/cython/commits/8199ec8e90eaa35df5064fb1a2a41766a81fc269/comments",
+            "commit": {
+                "author": {
+                    "date": "2026-12-22T10:08:26Z",
+                    "email": "stefan_ml@behnel.de",
+                    "name": "scoder"
+                },
+                "comment_count": 0,
+                "committer": {
+                    "date": "2026-12-22T10:08:26Z",
+                    "email": "noreply@github.com",
+                    "name": "GitHub"
+                },
+                "message": "Merge branch 'master' into runtests-refnanny-in-workers",
+                "tree": {
+                    "sha": "0286fa56aad07d8b7ef6e8bf98e0093f00b901ef",
+                    "url": "https://api.github.com/repos/cython/cython/git/trees/0286fa56aad07d8b7ef6e8bf98e0093f00b901ef"
+                },
+                "url": "https://api.github.com/repos/cython/cython/git/commits/8199ec8e90eaa35df5064fb1a2a41766a81fc269",
+                "verification": {
+                    "payload": "tree 0286fa56aad07d8b7ef6e8bf98e0093f00b901ef\nparent b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45\nparent d63026e4f4918e53f8705e484bb9cbf953757976\nauthor scoder <stefan_ml@behnel.de> 1797934106 +0100\ncommitter GitHub <noreply@github.com> 1797934106 +0100\n\nMerge branch 'master' into runtests-refnanny-in-workers",
+                    "reason": "valid",
+                    "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrKkwaCRC1aQ7uu5UhlAAA0HUQADKfTLuwTDn59eUkVJYB60Xo\n81od24GTXbIezee8PQ8Rdx6oxdxGSDlC7aGsO1+9+iRKwbkyKAMOEobzLxw4k/aI\n/lmjSTNYvq9mTr4RIRmkRum91x3+cV5iyDMVOnIksd1fTSqlJYoF472c5eG3VmCw\nMqUo5CBOUOkwWkGaUr8V0YjiRG2FJw8fc5iDOBnzYXTAM0jkflsa3XLxxJegahS7\ndivqYuLKtOdQHVKFKVrzVOXym2PYwi22A5D/Ib989gO3xJ9jSFnXDSIN+KmfCqmG\nA+o2a0qc5Id+1w0MvOuNm1Pt1ka2TqgIIRodbAwP99u2pMnPo1RlRoQRMe3kL4NQ\nzZ5YXB1VwNhOuLErnviru9j7ffvaTRej5Q0f4u03rOe215xXxDq2umbebQTUqp+G\nnsQerb34r2Qcd5eGNh5uQJbuCrL/3Tto7BJ39Gymimx5xuoHmlUT+cAlAnF5EuZn\nBaf4rewwr9N6HsgOpDXLsrcwZ4R7L9j482C0UgC/fRfWNg231tMctGvw6ki4ezdF\nzj9Wmo3mx8S1AcDuTu3gMyuBcxhT+uijPX+ONQ9Ja8EEx7LOsWKBMMHpVabOeEFk\nvEw3xR5SW0Fy3g4/z4CuEwjomVbGJaw9aaeaXKFvqbDmzKTO3q3NAKVlBdP6te34\nj7bxdDq6rtvDZRZLtsNC\n=FD10\n-----END PGP SIGNATURE-----\n",
+                    "verified": true,
+                    "verified_at": "2026-12-22T10:08:27Z"
+                }
+            },
+            "committer": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+                "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+                "followers_url": "https://api.github.com/users/web-flow/followers",
+                "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+                "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/web-flow",
+                "id": 19864447,
+                "login": "web-flow",
+                "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+                "organizations_url": "https://api.github.com/users/web-flow/orgs",
+                "received_events_url": "https://api.github.com/users/web-flow/received_events",
+                "repos_url": "https://api.github.com/users/web-flow/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/web-flow",
+                "user_view_type": "public"
+            },
+            "html_url": "https://github.com/cython/cython/commit/8199ec8e90eaa35df5064fb1a2a41766a81fc269",
+            "node_id": "C_kwDOV6QmpNoAKDgxOTllYzhlOTBlYWEzNWRmNTA2NGZiMWEyYTQxNzY2YTgxZmMyNjk",
+            "parents": [
+                {
+                    "html_url": "https://github.com/cython/cython/commit/b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45",
+                    "sha": "b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45",
+                    "url": "https://api.github.com/repos/cython/cython/commits/b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45"
+                },
+                {
+                    "html_url": "https://github.com/cython/cython/commit/d63026e4f4918e53f8705e484bb9cbf953757976",
+                    "sha": "d63026e4f4918e53f8705e484bb9cbf953757976",
+                    "url": "https://api.github.com/repos/cython/cython/commits/d63026e4f4918e53f8705e484bb9cbf953757976"
+                }
+            ],
+            "sha": "8199ec8e90eaa35df5064fb1a2a41766a81fc269",
+            "url": "https://api.github.com/repos/cython/cython/commits/8199ec8e90eaa35df5064fb1a2a41766a81fc269"
         }
     ],
     "commits_url": "https://api.github.com/repos/cython/cython/pulls/8159/commits",
@@ -656,9 +768,9 @@
             "private": false,
             "pull_request_creation_policy": "all",
             "pulls_url": "https://api.github.com/repos/pylaterreur/cython/pulls{/number}",
-            "pushed_at": "2026-11-25T09:13:58Z",
+            "pushed_at": "2026-12-22T10:08:27Z",
             "releases_url": "https://api.github.com/repos/pylaterreur/cython/releases{/id}",
-            "size": 83292,
+            "size": 81528,
             "ssh_url": "git@github.com:pylaterreur/cython.git",
             "stargazers_count": 0,
             "stargazers_url": "https://api.github.com/repos/pylaterreur/cython/stargazers",
@@ -677,7 +789,7 @@
             "watchers_count": 0,
             "web_commit_signoff_required": false
         },
-        "sha": "b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45",
+        "sha": "8199ec8e90eaa35df5064fb1a2a41766a81fc269",
         "user": {
             "avatar_url": "https://avatars.githubusercontent.com/u/196162?v=4",
             "events_url": "https://api.github.com/users/pylaterreur/events{/privacy}",
@@ -703,11 +815,71 @@
     "html_url": "https://github.com/cython/cython/pull/8159",
     "id": 5482328116,
     "issue_url": "https://api.github.com/repos/cython/cython/issues/8159",
-    "labels": [],
+    "labels": [
+        {
+            "archived_at": null,
+            "archived_by": null,
+            "color": "444444",
+            "default": false,
+            "description": null,
+            "id": 425553654,
+            "name": "defect",
+            "node_id": "MDU6TGFiZWw0MjU1NTM2NTQ=",
+            "url": "https://api.github.com/repos/cython/cython/labels/defect"
+        },
+        {
+            "archived_at": null,
+            "archived_by": null,
+            "color": "444444",
+            "default": false,
+            "description": null,
+            "id": 425558326,
+            "name": "Testing",
+            "node_id": "MDU6TGFiZWw0MjU1NTgzMjY=",
+            "url": "https://api.github.com/repos/cython/cython/labels/Testing"
+        }
+    ],
     "locked": false,
-    "merge_commit_sha": "66934899b1ac82c3ba5a0fbecae2334e0cdb52ad",
+    "merge_commit_sha": "9a7b086f69f833653ff9aaa052178ebd21938639",
     "merged_at": null,
-    "milestone": null,
+    "milestone": {
+        "closed_at": null,
+        "closed_issues": 47,
+        "created_at": "2026-07-20T03:55:25Z",
+        "creator": {
+            "avatar_url": "https://avatars.githubusercontent.com/u/491659?v=4",
+            "events_url": "https://api.github.com/users/scoder/events{/privacy}",
+            "followers_url": "https://api.github.com/users/scoder/followers",
+            "following_url": "https://api.github.com/users/scoder/following{/other_user}",
+            "gists_url": "https://api.github.com/users/scoder/gists{/gist_id}",
+            "gravatar_id": "",
+            "html_url": "https://github.com/scoder",
+            "id": 491659,
+            "login": "scoder",
+            "node_id": "MDQ6VXNlcjQ5MTY1OQ==",
+            "organizations_url": "https://api.github.com/users/scoder/orgs",
+            "received_events_url": "https://api.github.com/users/scoder/received_events",
+            "repos_url": "https://api.github.com/users/scoder/repos",
+            "site_admin": false,
+            "starred_url": "https://api.github.com/users/scoder/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/scoder/subscriptions",
+            "type": "User",
+            "url": "https://api.github.com/users/scoder",
+            "user_view_type": "public"
+        },
+        "description": "",
+        "due_on": null,
+        "html_url": "https://github.com/cython/cython/milestone/131",
+        "id": 16889290,
+        "labels_url": "https://api.github.com/repos/cython/cython/milestones/131/labels",
+        "node_id": "MI_kwDOABDGAc4BAbXK",
+        "number": 131,
+        "open_issues": 25,
+        "state": "open",
+        "title": "3.4",
+        "updated_at": "2026-12-23T10:42:56Z",
+        "url": "https://api.github.com/repos/cython/cython/milestones/131"
+    },
     "node_id": "PR_kwDOABDGAc8AAAABRsWwNA",
     "number": 8159,
     "patch_url": "https://github.com/cython/cython/pull/8159.patch",
@@ -716,9 +888,9 @@
     "review_comment_url": "https://api.github.com/repos/cython/cython/pulls/comments{/number}",
     "review_comments_url": "https://api.github.com/repos/cython/cython/pulls/8159/comments",
     "state": "open",
-    "statuses_url": "https://api.github.com/repos/cython/cython/statuses/b0bccf2dcfe268a5e11df2a63acbf268e7d7ea45",
+    "statuses_url": "https://api.github.com/repos/cython/cython/statuses/8199ec8e90eaa35df5064fb1a2a41766a81fc269",
     "title": "Test runner: Enable refnanny in the worker processes of parallel runs",
-    "updated_at": "2026-11-26T21:06:58Z",
+    "updated_at": "2026-12-22T10:08:56Z",
     "url": "https://api.github.com/repos/cython/cython/pulls/8159",
     "user": {
         "avatar_url": "https://avatars.githubusercontent.com/u/196162?v=4",

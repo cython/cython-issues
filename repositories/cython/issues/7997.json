@@ -1369,9 +1369,56 @@
                 "url": "https://api.github.com/users/kraj",
                 "user_view_type": "public"
             }
+        },
+        {
+            "author_association": "NONE",
+            "body": "I tried another option for this: keep the threads from setuptools, but take a lock around the `cythonize()` call in `build_ext.build_extension()`. Code generation then runs one extension at a time, and only the C compiler runs in parallel.\n\n```diff\n--- a/Cython/Distutils/build_ext.py\n+++ b/Cython/Distutils/build_ext.py\n@@\n import sys\n import os\n+import threading\n@@\n+# setuptools calls build_extension() from several threads if \"parallel\" is set,\n+# but the compiler keeps global state. Only the C compiler may run in parallel.\n+_cythonize_lock = threading.Lock()\n+\n+\n class build_ext(_build_ext):\n@@\n-        new_ext = cythonize(\n-            ext,force=self.force, quiet=self.verbose == 0, **options\n-        )[0]\n+        with _cythonize_lock:\n+            new_ext = cythonize(\n+                ext,force=self.force, quiet=self.verbose == 0, **options\n+            )[0]\n```\n\nResults for Cython 3.3.1 building itself in an OpenEmbedded build environment (Python 3.15, 24 threads). \"Bad\" means that the build failed or that the generated C files differ from a serial build:\n\n| Build | Bad builds | Time (`-O2`, single run) |\n|---|---|---|\n| parallel, unpatched (`-j 12`, one run with `-j 24`) | 3 / 13 | 21 s |\n| serial | 0 / 26 | 54 s |\n| parallel with the lock (`-j 24`) | 0 / 33 | 19 s |\n\nIt needs no new option and nothing has to be pickled. The limits: code generation itself is no longer parallel, and it only helps builds that go through this `build_ext`, not other multi-threaded callers of `cythonize()`.\n\nI also checked the cause, using 3.3.2 with Python 3.14 and `-j 32`:\n\n- Unpatched, 10 of 25 builds were bad: 4 failed and 6 succeeded with different C code.\n- With only `Options.cimport_from_pyx` made thread-local, 0 of 25 were bad.\n- In a single-threaded run, setting `cimport_from_pyx = True` only during `ModuleNode.analyse_declarations()` for `Parsing.py` adds exactly the 8 lines (4 variables) seen in #8136. So that output matches this race. I could not reproduce it with serial builds, and I don't know how it got into the build reported there.\n\nWould you take a PR for the lock, or do you prefer #8013 or removing the global state?\n\n(Tests and text were prepared with the help of Claude Code.)\n",
+            "created_at": "2026-12-23T01:15:50Z",
+            "html_url": "https://github.com/cython/cython/issues/7997#issuecomment-7974635303",
+            "id": 7974635303,
+            "issue_url": "https://api.github.com/repos/cython/cython/issues/7997",
+            "minimized": null,
+            "node_id": "IC_kwDOABDGAc8AAAAB21NHJw",
+            "performed_via_github_app": null,
+            "pin": null,
+            "reactions": {
+                "+1": 0,
+                "-1": 0,
+                "confused": 0,
+                "eyes": 0,
+                "heart": 0,
+                "hooray": 0,
+                "laugh": 0,
+                "rocket": 0,
+                "total_count": 0,
+                "url": "https://api.github.com/repos/cython/cython/issues/comments/7974635303/reactions"
+            },
+            "updated_at": "2026-12-23T01:15:50Z",
+            "url": "https://api.github.com/repos/cython/cython/issues/comments/7974635303",
+            "user": {
+                "avatar_url": "https://avatars.githubusercontent.com/u/2979656?v=4",
+                "events_url": "https://api.github.com/users/thomas-roos/events{/privacy}",
+                "followers_url": "https://api.github.com/users/thomas-roos/followers",
+                "following_url": "https://api.github.com/users/thomas-roos/following{/other_user}",
+                "gists_url": "https://api.github.com/users/thomas-roos/gists{/gist_id}",
+                "gravatar_id": "",
+                "html_url": "https://github.com/thomas-roos",
+                "id": 2979656,
+                "login": "thomas-roos",
+                "node_id": "MDQ6VXNlcjI5Nzk2NTY=",
+                "organizations_url": "https://api.github.com/users/thomas-roos/orgs",
+                "received_events_url": "https://api.github.com/users/thomas-roos/received_events",
+                "repos_url": "https://api.github.com/users/thomas-roos/repos",
+                "site_admin": false,
+                "starred_url": "https://api.github.com/users/thomas-roos/starred{/owner}{/repo}",
+                "subscriptions_url": "https://api.github.com/users/thomas-roos/subscriptions",
+                "type": "User",
+                "url": "https://api.github.com/users/thomas-roos",
+                "user_view_type": "public"
+            }
         }
     ],
-    "comments": 29,
+    "comments": 30,
     "comments_url": "https://api.github.com/repos/cython/cython/issues/7997/comments",
     "created_at": "2026-09-14T12:48:12Z",
     "event_data": [
@@ -1577,7 +1624,7 @@
     "timeline_url": "https://api.github.com/repos/cython/cython/issues/7997/timeline",
     "title": "[BUG] cython 3.3.0 randomly fails in parallel builds",
     "type": null,
-    "updated_at": "2026-11-29T09:15:26Z",
+    "updated_at": "2026-12-23T01:15:50Z",
     "url": "https://api.github.com/repos/cython/cython/issues/7997",
     "user": {
         "avatar_url": "https://avatars.githubusercontent.com/u/32394?v=4",
